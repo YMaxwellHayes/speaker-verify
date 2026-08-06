@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>声纹检测 Demo</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f0f2f5; color: #1a1a1a; min-height: 100vh; }
+
+  header { background: #fff; border-bottom: 1px solid #e8e8e8; padding: 0 32px; height: 56px; display: flex; align-items: center; gap: 10px; }
+  header .logo { font-size: 18px; font-weight: 600; color: #1677ff; }
+  header .sub  { font-size: 13px; color: #999; }
+
+  .container { max-width: 900px; margin: 32px auto; padding: 0 20px; }
+
+  .card { background: #fff; border-radius: 12px; padding: 28px 32px; box-shadow: 0 1px 4px rgba(0,0,0,.08); margin-bottom: 24px; }
+  .card h2 { font-size: 15px; font-weight: 600; margin-bottom: 18px; }
+
+  .field { margin-bottom: 16px; }
+  .field label { display: block; font-size: 13px; font-weight: 500; color: #555; margin-bottom: 6px; }
+  .field input, .field textarea, .field select {
+    width: 100%; border: 1px solid #d9d9d9; border-radius: 8px; padding: 10px 14px;
+    font-size: 14px; outline: none; transition: border-color .2s; font-family: inherit;
+  }
+  .field input, .field select { height: 42px; }
+  .field textarea { height: 140px; resize: vertical; line-height: 1.6; font-family: 'SF Mono', Menlo, Consolas, monospace; font-size: 13px; }
+  .field input:focus, .field textarea:focus, .field select:focus { border-color: #1677ff; box-shadow: 0 0 0 2px rgba(22,119,255,.1); }
+  .field .hint { font-size: 12px; color: #999; margin-top: 6px; }
+
+  .row { display: flex; gap: 16px; }
+  .row .field { flex: 1; }
+
+  .btn-primary {
+    height: 42px; padding: 0 28px; background: #1677ff; color: #fff;
+    border: none; border-radius: 8px; font-size: 14px; font-weight: 500;
+    cursor: pointer; transition: background .2s; white-space: nowrap;
+  }
+  .btn-primary:hover { background: #0958d9; }
+  .btn-primary:disabled { background: #b0c4f5; cursor: not-allowed; }
+
+  .error-msg { display: none; margin-top: 12px; padding: 10px 14px; background: #fff1f0; border-radius: 8px; color: #cf1322; font-size: 13px; }
+
+  .progress-wrap { display: none; margin-top: 16px; }
+  .progress-label { font-size: 13px; color: #666; margin-bottom: 6px; display: flex; justify-content: space-between; }
+  .progress-bar-bg { background: #f0f2f5; border-radius: 99px; height: 6px; overflow: hidden; }
+  .progress-bar { height: 100%; background: linear-gradient(90deg,#1677ff,#69b1ff); border-radius: 99px; transition: width .4s; width: 0%; }
+
+  .result-card { display: none; background: #fff; border-radius: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.08); overflow: hidden; }
+  .result-header { padding: 18px 28px; border-bottom: 1px solid #f0f0f0; display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+  .verdict-badge { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 99px; font-size: 13px; font-weight: 600; }
+  .verdict-badge.ok   { background: #f6ffed; color: #389e0d; }
+  .verdict-badge.bad  { background: #fff1f0; color: #cf1322; }
+  .verdict-badge.warn { background: #fffbe6; color: #d46b08; }
+  .result-meta { display: flex; gap: 24px; flex-wrap: wrap; }
+  .meta-item label { font-size: 11px; color: #999; display: block; margin-bottom: 1px; }
+  .meta-item span  { font-size: 14px; font-weight: 500; }
+
+  .cols { display: grid; grid-template-columns: 1fr 1fr; }
+  @media (max-width: 700px) { .cols { grid-template-columns: 1fr; } }
+  .col { padding: 20px 24px; }
+  .col:first-child { border-right: 1px solid #f0f0f0; }
+  .col-title { font-size: 13px; font-weight: 600; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+  .col-title .count { font-size: 11px; font-weight: 500; padding: 1px 7px; border-radius: 99px; }
+  .col-title.bad .count  { background: #fff1f0; color: #cf1322; }
+  .col-title.good .count { background: #f6ffed; color: #389e0d; }
+
+  .audio-card { border: 1px solid #f0f0f0; border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; }
+  .audio-card.anomaly { border-color: #ffccc7; background: #fffafa; }
+  .audio-card.normal  { border-color: #d9f7be; background: #fcfffb; }
+  .audio-card-top { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+  .audio-num { width: 20px; height: 20px; border-radius: 50%; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .anomaly .audio-num { background: #fff1f0; color: #cf1322; }
+  .normal  .audio-num { background: #f6ffed; color: #389e0d; }
+  .sim-wrap { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 80px; }
+  .sim-bg   { flex: 1; height: 4px; background: #f0f2f5; border-radius: 99px; overflow: hidden; }
+  .sim-fill { height: 100%; border-radius: 99px; }
+  .anomaly .sim-fill { background: #ff4d4f; }
+  .normal  .sim-fill { background: #52c41a; }
+  .sim-val  { font-size: 11px; font-weight: 600; white-space: nowrap; }
+  .anomaly .sim-val { color: #cf1322; }
+  .normal  .sim-val { color: #389e0d; }
+  .conf-val { font-size: 11px; color: #999; white-space: nowrap; }
+  .tag { display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 10px; }
+  .tag.red    { background: #fff1f0; color: #cf1322; }
+  .tag.orange { background: #fff7e6; color: #d46b08; }
+  audio { width: 100%; height: 32px; border-radius: 6px; outline: none; }
+  .empty-col { padding: 32px 12px; text-align: center; color: #bbb; font-size: 13px; }
+</style>
+</head>
+<body>
+
+<header>
+  <span class="logo">声纹检测</span>
+  <span class="sub">Speaker Verify Demo</span>
+</header>
+
+<div class="container">
+
+  <div class="card">
+    <h2>提交一组音频，判断是否来自同一说话人</h2>
+    <div class="row">
+      <div class="field">
+        <label for="group-id">分组标识（可选）</label>
+        <input id="group-id" type="text" placeholder="例如 demo-001，仅用于展示，不参与判定" />
+      </div>
+      <div class="field" style="max-width: 200px;">
+        <label for="level">检测严格度</label>
+        <select id="level">
+          <option value="1">1 · 宽松</option>
+          <option value="2">2 · 标准</option>
+          <option value="3">3 · 严格</option>
+        </select>
+      </div>
+    </div>
+    <div class="field">
+      <label for="urls">音频 URL（一行一个，公网直链，最多 500 条）</label>
+      <textarea id="urls" placeholder="https://example.com/audio/001.mp3&#10;https://example.com/audio/002.mp3"></textarea>
+    </div>
+    <button class="btn-primary" id="btn-submit">开始检测</button>
+    <div class="error-msg" id="error"></div>
+    <div class="progress-wrap" id="progress">
+      <div class="progress-label"><span id="progress-text">检测中…</span><span id="progress-pct">0%</span></div>
+      <div class="progress-bar-bg"><div class="progress-bar" id="progress-bar"></div></div>
+    </div>
+  </div>
+
+  <div class="result-card" id="result">
+    <div class="result-header">
+      <div id="verdict" class="verdict-badge"></div>
+      <div class="result-meta">
+        <div class="meta-item"><label>分组</label><span id="r-group">—</span></div>
+        <div class="meta-item"><label>检测音频</label><span id="r-total">—</span></div>
+        <div class="meta-item"><label>异常音频</label><span id="r-anomalous">—</span></div>
+        <div class="meta-item"><label>检测阈值</label><span id="r-threshold">—</span></div>
+      </div>
+    </div>
+    <div class="cols">
+      <div class="col" id="col-anomaly"></div>
+      <div class="col" id="col-normal"></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+'use strict';
+
+const Api = {
+  async submit(groupId, urls, level) {
+    const r = await fetch('/tasks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ group_id: groupId || 'default', audio_urls: urls, level }),
+    });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || `HTTP ${r.status}`);
+    return r.json();
+  },
+  async getTask(taskId) { return (await fetch(`/tasks/${taskId}`)).json(); },
+};
+
+const $ = (id) => document.getElementById(id);
+
+function el(tag, attrs, ...children) {
+  const e = document.createElement(tag);
+  if (attrs) {
+    for (const [k, v] of Object.entries(attrs)) {
+      if (v == null || v === false) continue;
+      if (k === 'class')      e.className = v;
+      else if (k === 'style' && typeof v === 'object') Object.assign(e.style, v);
+      else if (k in e && typeof v !== 'string') e[k] = v;
+      else e.setAttribute(k, String(v));
+    }
+  }
+  for (const c of children.flat()) {
+    if (c == null || c === false) continue;
+    e.appendChild(c instanceof Node ? c : document.createTextNode(String(c)));
+  }
+  return e;
+}
+
+// audio 元素的 src 通过 JS 直接赋值，绝不出现在 HTML 字符串里
+function audioCard({ rank, similarity, confidence, flags = [], url, type }) {
+  const flagMap = {
+    below_threshold: ['red', '低于阈值'],
+    dbscan_outlier:  ['red', '聚类异常'],
+    low_confidence:  ['orange', '音频较短'],
+  };
+
+  const top = el('div', { class: 'audio-card-top' },
+    el('div', { class: 'audio-num' }, String(rank)),
+    el('div', { class: 'sim-wrap' },
+      el('div', { class: 'sim-bg' },
+        el('div', { class: 'sim-fill', style: { width: Math.round(similarity * 100) + '%' } })
+      ),
+      el('span', { class: 'sim-val' }, `相似度 ${Number(similarity).toFixed(4)}`)
+    ),
+    el('span', { class: 'conf-val' }, `置信度 ${Number(confidence).toFixed(1)}%`),
+    ...flags.map(f => {
+      const m = flagMap[f];
+      return m ? el('span', { class: `tag ${m[0]}` }, m[1]) : null;
+    }).filter(Boolean)
+  );
+
+  const card = el('div', { class: `audio-card ${type}` }, top);
+  const audio = document.createElement('audio');
+  audio.controls = true;
+  audio.preload = 'metadata';
+  if (url) audio.src = url;
+  card.appendChild(audio);
+  return card;
+}
+
+function audioColumn(items, type, title, emptyText) {
+  const cls = type === 'anomaly' ? 'bad' : 'good';
+  const wrap = el('div', null,
+    el('div', { class: `col-title ${cls}` },
+      el('span', null, title),
+      el('span', { class: 'count' }, `${items.length} 条`)
+    )
+  );
+  if (!items.length) {
+    wrap.appendChild(el('div', { class: 'empty-col' }, emptyText));
+  } else {
+    items.forEach((item, i) => wrap.appendChild(audioCard({
+      rank: i + 1,
+      similarity: item.similarity ?? item.similarity_to_centroid ?? 0,
+      confidence: item.confidence ?? item.confidence_score ?? 0,
+      flags: item.flags || [],
+      url: item.url,
+      type,
+    })));
+  }
+  return wrap;
+}
+
+function pickNormalSamples(result, n = 5) {
+  return (result.files || [])
+    .filter(f => !f.is_anomaly && f.url)
+    .sort((a, b) => (b.similarity_to_centroid || 0) - (a.similarity_to_centroid || 0))
+    .slice(0, n);
+}
+
+function showError(msg) {
+  const e = $('error');
+  e.style.display = msg ? 'block' : 'none';
+  e.textContent = msg || '';
+}
+
+function showProgress(show, text, pct) {
+  $('progress').style.display = show ? 'block' : 'none';
+  if (show) {
+    $('progress-text').textContent = text;
+    $('progress-pct').textContent = (pct || 0) + '%';
+    $('progress-bar').style.width = (pct || 0) + '%';
+  }
+}
+
+function renderResult(groupId, result) {
+  const meta = result.metadata || {};
+  const v = meta.verdict;
+
+  const badge = $('verdict');
+  badge.className = 'verdict-badge ' + (v === 'CONSISTENT' ? 'ok' : v === 'INCONSISTENT' ? 'bad' : 'warn');
+  badge.textContent = v === 'CONSISTENT' ? '✅ 声纹一致（同一人）'
+                    : v === 'INCONSISTENT' ? '❌ 声纹异常（存在不同人）'
+                    : '⚠️ 无法判定';
+
+  $('r-group').textContent     = groupId;
+  $('r-total').textContent     = meta.total_files ?? '—';
+  $('r-anomalous').textContent = meta.anomalous_files ?? '—';
+  $('r-threshold').textContent = meta.threshold_used ?? '—';
+
+  const anomalous = result.anomalous_details || [];
+  const normal    = pickNormalSamples(result);
+
+  $('col-anomaly').replaceChildren(audioColumn(anomalous, 'anomaly', '⚠️ 异常音频', '无异常音频'));
+  $('col-normal').replaceChildren(audioColumn(normal, 'normal', '✅ 正常音频参考', '暂无正常音频'));
+
+  $('result').style.display = 'block';
+}
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function start() {
+  const groupId = $('group-id').value.trim();
+  const level = Number($('level').value);
+  const urls = $('urls').value.split('\n').map(s => s.trim()).filter(Boolean);
+
+  if (!urls.length) return showError('请至少填写一条音频 URL');
+
+  showError('');
+  $('result').style.display = 'none';
+  $('btn-submit').disabled = true;
+  $('btn-submit').textContent = '检测中…';
+  showProgress(true, '正在提交…', 0);
+
+  let taskId;
+  try {
+    taskId = (await Api.submit(groupId, urls, level)).task_id;
+  } catch (e) {
+    $('btn-submit').disabled = false;
+    $('btn-submit').textContent = '开始检测';
+    showProgress(false);
+    return showError('提交失败：' + e.message);
+  }
+
+  const startedAt = Date.now();
+  while (true) {
+    await sleep(3000);
+    let data;
+    try { data = await Api.getTask(taskId); } catch { continue; }
+    const pct = data.total ? Math.round(data.processed / data.total * 100) : 0;
+    showProgress(true, `检测中… ${data.processed}/${data.total}（${Math.round((Date.now() - startedAt) / 1000)}s）`, pct);
+    if (data.status === 'done') {
+      $('btn-submit').disabled = false;
+      $('btn-submit').textContent = '开始检测';
+      showProgress(false);
+      return renderResult(groupId || 'default', data.result);
+    }
+    if (data.status === 'failed') {
+      $('btn-submit').disabled = false;
+      $('btn-submit').textContent = '开始检测';
+      showProgress(false);
+      return showError('检测失败：' + (data.error || '未知'));
+    }
+  }
+}
+
+document.addEventListener('play', e => {
+  if (e.target.tagName !== 'AUDIO') return;
+  document.querySelectorAll('audio').forEach(a => { if (a !== e.target) a.pause(); });
+}, true);
+
+document.addEventListener('DOMContentLoaded', () => {
+  $('btn-submit').addEventListener('click', start);
+});
+</script>
+</body>
+</html>
